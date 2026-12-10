@@ -1,0 +1,8 @@
+My Workspace V5 — อัปเกรดจาก V2
+1. สำรอง JSON จาก V2 ก่อนเสมอ แล้วแทนที่ไฟล์เว็บเดิมด้วย index.html, manifest.json, sw.js, icon.png, icon-512.png บน URL เดิม เพื่อคง IndexedDB เดิม หรือ Restore JSON จาก V1/V2
+2. GitHub Pages/Vercel static: ใช้ V3 Dashboard, Gantt, V2 และผู้ช่วยแม่แบบออฟไลน์ได้ ไม่ต้องใช้ server.py
+3. V4/V5 ออนไลน์: ใช้ Python 3 server.py บนเครื่องส่วนตัว/เซิร์ฟเวอร์ที่เปิด HTTPS ผ่าน reverse proxy (ให้แอปและ API อยู่ origin เดียวกัน; ไม่รองรับ cross-origin). อย่าเผยแพร่ token หรือฐานข้อมูล; ฐานข้อมูล default อยู่ใน home directory. เซิร์ฟเวอร์เป็น single-user. ไม่ใช่ระบบ cloud ที่ตั้งค่าเสร็จแล้ว
+Windows PowerShell: $env:WORKSPACE_TOKEN='ใส่รหัสสุ่มยาวอย่างน้อย 24 ตัว'; python server.py
+เปิด http://localhost:8000 สำหรับทดสอบบนเครื่องเดียว. สำหรับมือถือและเครื่องอื่นต้องมี HTTPS URL ที่เข้าถึงได้และ reverse proxy; HOST/PORT กำหนดได้ผ่าน environment. ตั้งค่า token ในเมนูซิงก์ โดยเว้น URL ว่างหากอยู่ origin เดียวกัน. กดอัปโหลดจากเครื่องแรก แล้วดาวน์โหลดที่เครื่องอื่น. สำรองก่อนดาวน์โหลด เพราะแทนที่ข้อมูลทั้งหมด. ระบบ revision ปฏิเสธการเขียนทับเมื่อข้อมูลเซิร์ฟเวอร์เปลี่ยน ไม่มี auto merge หรือ background sync.
+4. AI ออนไลน์: ตั้ง OPENAI_API_KEY และ OPENAI_MODEL บนเซิร์ฟเวอร์ (โมเดลที่รองรับ Chat Completions JSON mode). มีค่า API ตามผู้ให้บริการ. ส่งเฉพาะเป้าหมายหลังยืนยัน ไม่ส่งไฟล์แนบ. ไม่ได้ทดสอบ API จริง. ผู้ช่วยออฟไลน์เป็นแม่แบบ ไม่ใช่ LLM.
+5. Dashboard แจ้งงานเกินกำหนดเมื่อเปิดแอป ไม่ใช่ push notification. ไฟล์แนบ 5 MB ต่อไฟล์; sync snapshot รวมสูงสุด 64 MB. สำรอง JSON สม่ำเสมอ. ข้อมูลเซิร์ฟเวอร์ไม่ได้เข้ารหัส at rest โดยแอป; ใช้เครื่องที่เชื่อถือได้และ HTTPS.
