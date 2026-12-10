@@ -1,7 +1,7 @@
 
-// My Workspace V5 - Offline Cache
+// My Workspace V5.1 - Offline Cache
 
-const CACHE = 'workspace-v5-font-v2';
+const CACHE = 'workspace-v5.1-professional-ui-1';
 
 const FILES = [
    './',
@@ -59,7 +59,7 @@ self.addEventListener('fetch', e => {
             )
             .catch(() =>
                 e.request.mode === 'navigate'
-                    ? caches.match('./index.html')
+                    ? caches.open(CACHE).then(cache => cache.match('./index.html'))
                     : Response.error()
             )
     );
