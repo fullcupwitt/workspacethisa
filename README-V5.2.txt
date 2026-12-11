@@ -48,3 +48,6 @@ Supabase จริง, SQL จริง, Service Worker offline จริง ห
 ทดสอบหลังติดตั้ง: สร้างงานทดสอบบน PC, ตรวจ Cloud ซิงก์แล้ว, เปิด iPhone ตรวจงานปรากฏ,
 แก้ไขงานบน iPhone แล้วตรวจ PC, เปิด airplane mode แก้ไขงานและกลับออนไลน์,
 ทดสอบแก้ต่างกันสองเครื่องโดยใช้ข้อมูลทดสอบ และตรวจว่าหยุดซิงก์ไม่ทับข้อมูลโดยพลการ
+
+
+Calendar update: replace index.html and sw.js; existing cloud-sync.js, Supabase settings, database and fonts remain unchanged. Back up JSON first, keep the same site URL, and reload after service worker updates. Native date picker appearance varies by browser.

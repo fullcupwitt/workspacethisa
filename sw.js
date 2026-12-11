@@ -1,7 +1,7 @@
 
 // My Workspace V5.2 - Offline Cache
 
-const CACHE = 'workspace-v5.2-cloud-sync-1';
+const CACHE = 'workspace-v5.2-cloud-sync-calendar-1';
 
 const FILES = [
    './',
