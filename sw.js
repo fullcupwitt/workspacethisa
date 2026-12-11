@@ -1,11 +1,12 @@
 
-// My Workspace V5.1 - Offline Cache
+// My Workspace V5.2 - Offline Cache
 
-const CACHE = 'workspace-v5.1-professional-ui-1';
+const CACHE = 'workspace-v5.2-cloud-sync-1';
 
 const FILES = [
    './',
     './index.html',
+    './cloud-sync.js',
     './manifest.json',
     './icon.png',
     './icon-512.png',
