@@ -1,7 +1,7 @@
 
 // My Workspace V5.2 - Offline Cache
 
-const CACHE = 'workspace-v5.3.1-inline-tasks-2';
+const CACHE = 'workspace-v5.3.1-compact-task-form-1';
 
 const FILES = [
    './',
