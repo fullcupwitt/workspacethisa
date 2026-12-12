@@ -612,6 +612,16 @@ body.light { color-scheme: light; }
 
 
 .sync-detail{display:grid;grid-template-columns:minmax(85px,1fr) minmax(0,2fr);gap:9px;font-size:13px}.sync-detail span{color:var(--muted)}.sync-detail strong{text-align:right;overflow-wrap:anywhere;font-weight:500}.sync-auto{display:flex;align-items:center;gap:10px;padding:10px 0}.sync-auto input{accent-color:var(--accent);width:18px;height:18px}#driveConnect[hidden]{display:none!important}
+
+/* Compact task list: one horizontal row, independent of Kanban. */
+#taskList .group { overflow-x: auto; }
+#taskList .group .task { flex-wrap: nowrap; min-width: max-content; }
+#taskList .group .task > input, #taskList .group .task > select, #taskList .group .task > button { flex-shrink: 0; }
+#taskList .group .task .name { display: flex; align-items: center; gap: 8px; flex: 1 0 auto; white-space: nowrap; overflow-wrap: normal; }
+#taskList .group .task .name .chips { display: inline-flex; flex-wrap: nowrap; align-items: center; margin: 0; }
+#taskList .group .task .name .chips:empty { display: none; }
+#taskList .group .task .name small { display: inline-block; white-space: nowrap; }
+
 </style>
 </head>
 
