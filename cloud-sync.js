@@ -1,18 +1,23 @@
-/* My Workspace V5.2 — optional Supabase snapshot synchronization. */
+/* My Workspace V6.0 — Supabase snapshot synchronization. */
 'use strict';
 const cloud = (() => {
   const SESSION = 'workspace-cloud-session-v1', META = 'workspace-cloud-meta-v1';
   const LIMIT = 12 * 1024 * 1024;
+  const DEFAULT_URL = 'https://rwpruptzvhddaobkgmiz.supabase.co';
+  const DEFAULT_KEY = 'sb_publishable_vcQ7VOOPd2yAfQmv5nKnXA_ynGZIVeI';
   let busy = false, timer, paused = false, message = 'Cloud ยังไม่เชื่อมต่อ', tone = 'idle';
   let session = null;
+  const LAST='workspace-supabase-last-v1';
+  function lastLabel(){try{const x=JSON.parse(localStorage.getItem(LAST)||'null');return session&&x?.scope===scope(session)?new Date(x.at).toLocaleString('th-TH'):'ยังไม่เคยซิงก์';}catch{return 'ยังไม่เคยซิงก์';}}
+  function recordSync(){try{localStorage.setItem(LAST,JSON.stringify({scope:scope(session),at:Date.now()}));}catch{} if($('cloudLast'))$('cloudLast').textContent=lastLabel();}
   try { session = JSON.parse(localStorage.getItem(SESSION) || 'null'); } catch {}
   const canonical = value => JSON.stringify(value, (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v);
   async function hash(v) { const bytes = new TextEncoder().encode(canonical(v)); return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), x => x.toString(16).padStart(2,'0')).join(''); }
   const clone = v => JSON.parse(JSON.stringify(v));
   const scope = s => s.url + '|' + s.userId;
   function announce(text, kind = 'idle') {
-    if(['drive','local'].includes(localStorage.getItem('workspace-provider'))) return;
     message = text; tone = kind;
+    if(['drive','local'].includes(localStorage.getItem('workspace-provider'))) return;
     const b = $('cloudStatus'); if (b) { b.dataset.tone = kind; b.title = text; b.setAttribute('aria-label', text); b.querySelector('span').textContent = text; }
     if ($('cloudMessage')) $('cloudMessage').textContent = text;
   }
@@ -36,12 +41,25 @@ const cloud = (() => {
   }
   async function token(force=false) {
     if(!session) throw Error('กรุณาเข้าสู่ระบบ');
-    if(force||Date.now()+60000>=session.expires){
-      const old=session; const r=await request(old,'/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:old.refresh});
-      const next=authSession({url:old.url,key:old.key},r,old); if(next.userId!==old.userId) throw Error('บัญชีไม่ตรงกัน'); keepSession(next);
-    } return session.access;
+    const expected=scope(session), previousAccess=session.access;
+    const refresh=async()=>{
+      let saved;try{saved=JSON.parse(localStorage.getItem(SESSION)||'null');}catch{}
+      if(!saved||scope(saved)!==expected)throw Error('Session เปลี่ยน กรุณาเข้าสู่ระบบใหม่');
+      session=saved;
+      if((force&&session.access===previousAccess)||Date.now()+60000>=session.expires){
+        const old=session;
+        let r;
+        try{r=await request(old,'/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:old.refresh});}
+        catch(e){if([400,401,403].includes(e.status)){keepSession(null);throw Error('Session หมดอายุ กรุณาเข้าสู่ระบบใหม่');}throw e;}
+        const next=authSession({url:old.url,key:old.key},r,old);
+        if(next.userId!==old.userId)throw Error('บัญชีไม่ตรงกัน');
+        keepSession(next);
+      }
+      return session.access;
+    };
+    return navigator.locks?.request?navigator.locks.request('workspace-supabase-session',refresh):refresh();
   }
-  async function api(path,method,body,extra) { try {return await request(session,path,method,body,await token(),extra);} catch(e){if(e.status!==401)throw e;return request(session,path,method,body,await token(true),extra);} }
+  async function api(path,method,body,extra) { try {const t=await token();return await request(session,path,method,body,t,extra);} catch(e){if(e.status!==401||!session)throw e;const t=await token(true);return request(session,path,method,body,t,extra);} }
   async function getRow() { const a=await api('/rest/v1/workspace_snapshots?select=revision,payload,updated_at&user_id=eq.'+encodeURIComponent(session.userId)); if(!Array.isArray(a)||a.length>1)throw Error('ข้อมูล Cloud ไม่ถูกต้อง'); const row=a[0]||null; if(row&&(!Number.isSafeInteger(row.revision)||row.revision<1||!valid(row.payload)))throw Error('ข้อมูล Cloud ไม่เข้ากันกับ V5'); return row; }
   async function push(snapshot,rev) {
     if(new TextEncoder().encode(JSON.stringify(snapshot)).length>LIMIT)throw Error('ข้อมูลเกิน 12 MB กรุณาสำรอง JSON และลดขนาดไฟล์แนบก่อนซิงก์');
@@ -99,7 +117,7 @@ const cloud = (() => {
         const next=await push(snapshot,rev); await write({scope:scope(session),rev:next,hash:h});
       } else if(action==='pull') await pull(row,snapshot,h,mode==='remote');
       else if(action==='adopt')await write({scope:scope(session),rev,hash:h});
-      paused=false; announce('Cloud ซิงก์แล้ว','ok');
+      paused=false; recordSync(); announce('Supabase · ซิงก์แล้ว','ok');
       if(await hash(state)!==h && action!=='pull')schedule();
     } catch(e){if(e.status===409){paused=true;announce('ข้อมูลขัดแย้ง · รอเลือกข้อมูลหลัก','conflict');}else{announce('ยังไม่ซิงก์ · '+e.message,'error');}}
     finally{busy=false;}
@@ -123,11 +141,13 @@ const cloud = (() => {
   async function downloadRemote(){if(busy||!session)return;busy=true;try{const row=await getRow();if(!row)throw Error('Cloud ยังไม่มีข้อมูล');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(row.payload,null,2)],{type:'application/json'}));a.download='workspace-cloud-rev-'+row.revision+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}catch(e){announce(e.message,'error');}finally{busy=false;}}
   function open(){
     if(!state)return;const s=session;
-    modal('Supabase Sync · V5.3.1',`<div class="cloud-panel"><strong id="cloudMessage" role="status">${esc(message)}</strong><small>ข้อมูลบันทึกลงเครื่องก่อนเสมอ · ซิงก์เมื่อเปิดแอปและออนไลน์</small></div>${s?`<p>บัญชี: <strong>${esc(s.email)}</strong></p><small>${esc(s.url)}</small><button type="button" id="cloudCheck">ตรวจสอบ / ซิงก์ตอนนี้</button><div class="filebox"><strong>เลือกข้อมูลหลัก (ครั้งแรกหรือเมื่อข้อมูลขัดแย้ง)</strong><p class="muted">สำรองทั้งสองฝั่งก่อนเลือก การเลือกจะแทนที่ข้อมูลอีกฝั่งทั้งชุด</p><button type="button" id="cloudExport">สำรอง Cloud เป็น JSON</button><button type="button" id="cloudLocal">ใช้ข้อมูลในเครื่องเป็นหลัก</button><button type="button" id="cloudRemote">ใช้ข้อมูล Cloud เป็นหลัก</button></div><button type="button" id="cloudLogout">ออกจากระบบ (เก็บข้อมูลในเครื่อง)</button>`:`<label for="cloudUrl">Supabase Project URL</label><input id="cloudUrl" type="url" placeholder="https://xxxx.supabase.co" autocomplete="off"><label for="cloudKey">Publishable key</label><input id="cloudKey" placeholder="sb_publishable_..." autocomplete="off"><label for="cloudEmail">อีเมล</label><input id="cloudEmail" type="email" autocomplete="username"><label for="cloudPassword">รหัสผ่าน</label><input id="cloudPassword" type="password" autocomplete="current-password"><button type="button" class="primary" id="cloudLogin">เข้าสู่ระบบ</button><button type="button" id="cloudUnlink">ยกเลิกการผูกบัญชีเดิม (ถ้าต้องเปลี่ยนบัญชี)</button>`}<button type="button" id="cloudBackup">สำรองข้อมูลในเครื่องเป็น JSON</button><small>ใช้บัญชี Supabase เดียวกันทุกอุปกรณ์ · จำกัดข้อมูลรวม 12 MB · ไม่ใช่ระบบรวมข้อมูลอัตโนมัติ</small><button type="button" id="cloudLegacy">การตั้งค่าเซิร์ฟเวอร์เดิม / AI ออนไลน์</button><button type="button" id="cloudProvider">ตั้งค่า / เปลี่ยนผู้ให้บริการ Cloud</button>`,()=>{});
+    modal('Supabase Sync · V6.0',`<div class="cloud-panel"><strong id="cloudMessage" role="status">${esc(message)}</strong><small>ข้อมูลบันทึกลงเครื่องก่อนเสมอ · ซิงก์เมื่อเปิดแอปและออนไลน์</small></div>${s?`<p>บัญชี: <strong>${esc(s.email)}</strong></p><small>${esc(s.url)}</small><div class="sync-detail"><span>ซิงก์ล่าสุด</span><strong id="cloudLast">${esc(lastLabel())}</strong></div><small>จดจำ Session และต่ออายุสิทธิ์เมื่อออนไลน์</small><button type="button" id="cloudCheck">ตรวจสอบ / ซิงก์ตอนนี้</button><div class="filebox"><strong>เลือกข้อมูลหลัก (ครั้งแรกหรือเมื่อข้อมูลขัดแย้ง)</strong><p class="muted">สำรองทั้งสองฝั่งก่อนเลือก การเลือกจะแทนที่ข้อมูลอีกฝั่งทั้งชุด</p><button type="button" id="cloudExport">สำรอง Cloud เป็น JSON</button><button type="button" id="cloudLocal">ใช้ข้อมูลในเครื่องเป็นหลัก</button><button type="button" id="cloudRemote">ใช้ข้อมูล Cloud เป็นหลัก</button></div><button type="button" id="cloudLogout">ออกจากระบบ (เก็บข้อมูลในเครื่อง)</button>`:`<label for="cloudUrl">Supabase Project URL</label><input id="cloudUrl" type="url" placeholder="https://xxxx.supabase.co" autocomplete="off"><label for="cloudKey">Publishable key</label><input id="cloudKey" placeholder="sb_publishable_..." autocomplete="off"><label for="cloudEmail">อีเมล</label><input id="cloudEmail" type="email" autocomplete="username"><label for="cloudPassword">รหัสผ่าน</label><input id="cloudPassword" type="password" autocomplete="current-password"><button type="button" class="primary" id="cloudLogin">เข้าสู่ระบบ</button><button type="button" id="cloudUnlink">ยกเลิกการผูกบัญชีเดิม (ถ้าต้องเปลี่ยนบัญชี)</button>`}<button type="button" id="cloudBackup">สำรองข้อมูลในเครื่องเป็น JSON</button><small>ใช้บัญชี Supabase เดียวกันทุกอุปกรณ์ · จำกัดข้อมูลรวม 12 MB · ไม่ใช่ระบบรวมข้อมูลอัตโนมัติ</small><button type="button" id="cloudLegacy">การตั้งค่าเซิร์ฟเวอร์เดิม / AI ออนไลน์</button><button type="button" id="cloudProvider">ตั้งค่า / เปลี่ยนผู้ให้บริการ Cloud</button>`,()=>{});
+    if ($('cloudUrl')) $('cloudUrl').value = DEFAULT_URL;
+    if ($('cloudKey')) $('cloudKey').value = DEFAULT_KEY;
     $('form').querySelector('[type=submit]').textContent='ปิด';
     const bind=(id,fn)=>{if($(id))$(id).onclick=fn;};
     bind('cloudLogin',signIn);bind('cloudLogout',signOut);bind('cloudUnlink',unlink);bind('cloudCheck',()=>run('check'));bind('cloudLocal',()=>run('local'));bind('cloudRemote',()=>run('remote'));bind('cloudBackup',downloadLocal);bind('cloudExport',downloadRemote);bind('cloudProvider',()=>window.workspaceChooseProvider());bind('cloudLegacy',()=>{$('modal').close();legacySyncModal();});
-    if(s&&!busy&&!paused)run('check');
+    announce(session?(paused?message:'Supabase · รอซิงก์'):'Supabase · กรุณาเข้าสู่ระบบ',paused?tone:'idle');if(s&&!busy&&!paused)run('check');
   }
   const legacySyncModal=syncModal;
   const originalModal=modal;modal=function(...args){originalModal(...args);$('form').querySelector('[type=submit]').textContent='บันทึก';};
@@ -139,6 +159,6 @@ const cloud = (() => {
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
   $('modal').addEventListener('close',schedule);
   setInterval(()=>run(),15000);
-  announce(session?'Cloud · รอซิงก์':'Cloud ยังไม่เชื่อมต่อ');schedule();
+  announce(session?'Supabase · รอซิงก์':'Supabase · กรุณาเข้าสู่ระบบ');schedule();
   return {decide,open,isBusy:()=>busy};
 })();

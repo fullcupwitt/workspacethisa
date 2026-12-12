@@ -1,7 +1,7 @@
 
-// My Workspace V5.2 - Offline Cache
+// My Workspace V6.0 - Offline Cache
 
-const CACHE = 'workspace-v5.3.1-compact-task-form-1';
+const CACHE = 'workspace-v6-supabase-configured-2';
 
 const FILES = [
    './',
