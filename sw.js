@@ -1,7 +1,7 @@
 
 // My Workspace V5.2 - Offline Cache
 
-const CACHE = 'workspace-v5.3-dual-cloud-1';
+const CACHE = 'workspace-v5.3.1-smart-sync-1';
 
 const FILES = [
    './',
