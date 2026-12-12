@@ -1,0 +1,12 @@
+My Workspace V5.3 — Dual Cloud Sync Edition (update)
+
+1. Export a JSON backup on every device before updating. Close other tabs of the app.
+2. Replace index.html, sw.js and cloud-sync.js; add drive-sync.js to the existing repository. Keep fonts/, manifest.json, icons and other existing files. SQL is unchanged and only needed for Supabase setup.
+3. Commit and push. Open the original GitHub Pages URL in Chrome or Safari, refresh, and confirm the Cloud Sync menu says V5.3. Do NOT clear site data.
+4. Google Cloud: Drive API enabled, External / test account added, scope https://www.googleapis.com/auth/drive.appdata, Web application OAuth client, authorized origin https://fullcupwitt.github.io. Client ID is included; no secret is used. Disable/delete the previously exposed client secret.
+5. On the computer with authoritative data: Cloud Sync > Google Drive > connect > choose your authorized Google account > allow app data permission. Choose local data as primary to create first snapshot. Confirm success. Close the modal to resume auto sync.
+6. On iPhone open same website in Safari (not Messenger); export local backup; choose Google Drive, connect same Google account, choose Google Drive as primary to download. Close modal. Test by adding a small task on one device and checking the other.
+7. Sync checks every 15 seconds while app open and online, and after local saves. Token lives only in memory; reconnect on page reload or expiry. No background sync when closed. Google sign-in needs an Internet connection and supported browser popup.
+8. Google Drive stores immutable JSON snapshots in appDataFolder, not ordinary My Drive. Competing edits create branches rather than overwrite files; when detected, export each head using the history button, merge manually if needed, then choose local data as primary. No automatic merge. Old versions consume space; no automatic deletion. 12 MB maximum per snapshot. Never use two tabs or edit both devices simultaneously until the prior sync is complete. Cross-tab simultaneous editing of local IndexedDB is not supported.
+9. Choose only one cloud provider per device, preferably the same provider on all devices. Switching does not migrate server data automatically. Existing Supabase setup is retained; use local backup before switching. Local storage is not encrypted by the app.
+10. Tested JavaScript syntax and basic snapshot head logic only. Real OAuth, cloud requests, iPhone and full integration must be tested before relying on important data.

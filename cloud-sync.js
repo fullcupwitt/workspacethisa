@@ -11,6 +11,7 @@ const cloud = (() => {
   const clone = v => JSON.parse(JSON.stringify(v));
   const scope = s => s.url + '|' + s.userId;
   function announce(text, kind = 'idle') {
+    if(['drive','local'].includes(localStorage.getItem('workspace-provider'))) return;
     message = text; tone = kind;
     const b = $('cloudStatus'); if (b) { b.dataset.tone = kind; b.title = text; b.setAttribute('aria-label', text); b.querySelector('span').textContent = text; }
     if ($('cloudMessage')) $('cloudMessage').textContent = text;
@@ -75,6 +76,7 @@ const cloud = (() => {
     saving=job.catch(()=>{}); try {await job;} catch(e){if(state===snapshot && canonical(state)===canonical(persisted)){state=prev;selected=prevSelected;render();}throw e;}
   }
   async function run(mode='auto') {
+    if(localStorage.getItem('workspace-provider')==='drive'||localStorage.getItem('workspace-provider')==='local')return;
     if(busy||!session||!state||!db)return;
     if(!navigator.onLine){announce('ออฟไลน์ · เก็บในเครื่อง','offline');return;}
     if(mode==='auto'&&(paused||document.hidden||$('modal').open||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)))return;
@@ -121,7 +123,7 @@ const cloud = (() => {
   async function downloadRemote(){if(busy||!session)return;busy=true;try{const row=await getRow();if(!row)throw Error('Cloud ยังไม่มีข้อมูล');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(row.payload,null,2)],{type:'application/json'}));a.download='workspace-cloud-rev-'+row.revision+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}catch(e){announce(e.message,'error');}finally{busy=false;}}
   function open(){
     if(!state)return;const s=session;
-    modal('Cloud Sync · V5.2',`<div class="cloud-panel"><strong id="cloudMessage" role="status">${esc(message)}</strong><small>ข้อมูลบันทึกลงเครื่องก่อนเสมอ · ซิงก์เมื่อเปิดแอปและออนไลน์</small></div>${s?`<p>บัญชี: <strong>${esc(s.email)}</strong></p><small>${esc(s.url)}</small><button type="button" id="cloudCheck">ตรวจสอบ / ซิงก์ตอนนี้</button><div class="filebox"><strong>เลือกข้อมูลหลัก (ครั้งแรกหรือเมื่อข้อมูลขัดแย้ง)</strong><p class="muted">สำรองทั้งสองฝั่งก่อนเลือก การเลือกจะแทนที่ข้อมูลอีกฝั่งทั้งชุด</p><button type="button" id="cloudExport">สำรอง Cloud เป็น JSON</button><button type="button" id="cloudLocal">ใช้ข้อมูลในเครื่องเป็นหลัก</button><button type="button" id="cloudRemote">ใช้ข้อมูล Cloud เป็นหลัก</button></div><button type="button" id="cloudLogout">ออกจากระบบ (เก็บข้อมูลในเครื่อง)</button>`:`<label for="cloudUrl">Supabase Project URL</label><input id="cloudUrl" type="url" placeholder="https://xxxx.supabase.co" autocomplete="off"><label for="cloudKey">Publishable key</label><input id="cloudKey" placeholder="sb_publishable_..." autocomplete="off"><label for="cloudEmail">อีเมล</label><input id="cloudEmail" type="email" autocomplete="username"><label for="cloudPassword">รหัสผ่าน</label><input id="cloudPassword" type="password" autocomplete="current-password"><button type="button" class="primary" id="cloudLogin">เข้าสู่ระบบ</button><button type="button" id="cloudUnlink">ยกเลิกการผูกบัญชีเดิม (ถ้าต้องเปลี่ยนบัญชี)</button>`}<button type="button" id="cloudBackup">สำรองข้อมูลในเครื่องเป็น JSON</button><small>ใช้บัญชี Supabase เดียวกันทุกอุปกรณ์ · จำกัดข้อมูลรวม 12 MB · ไม่ใช่ระบบรวมข้อมูลอัตโนมัติ</small><button type="button" id="cloudLegacy">การตั้งค่าเซิร์ฟเวอร์เดิม / AI ออนไลน์</button>`,()=>{});
+    modal('Supabase Sync · V5.3',`<div class="cloud-panel"><strong id="cloudMessage" role="status">${esc(message)}</strong><small>ข้อมูลบันทึกลงเครื่องก่อนเสมอ · ซิงก์เมื่อเปิดแอปและออนไลน์</small></div>${s?`<p>บัญชี: <strong>${esc(s.email)}</strong></p><small>${esc(s.url)}</small><button type="button" id="cloudCheck">ตรวจสอบ / ซิงก์ตอนนี้</button><div class="filebox"><strong>เลือกข้อมูลหลัก (ครั้งแรกหรือเมื่อข้อมูลขัดแย้ง)</strong><p class="muted">สำรองทั้งสองฝั่งก่อนเลือก การเลือกจะแทนที่ข้อมูลอีกฝั่งทั้งชุด</p><button type="button" id="cloudExport">สำรอง Cloud เป็น JSON</button><button type="button" id="cloudLocal">ใช้ข้อมูลในเครื่องเป็นหลัก</button><button type="button" id="cloudRemote">ใช้ข้อมูล Cloud เป็นหลัก</button></div><button type="button" id="cloudLogout">ออกจากระบบ (เก็บข้อมูลในเครื่อง)</button>`:`<label for="cloudUrl">Supabase Project URL</label><input id="cloudUrl" type="url" placeholder="https://xxxx.supabase.co" autocomplete="off"><label for="cloudKey">Publishable key</label><input id="cloudKey" placeholder="sb_publishable_..." autocomplete="off"><label for="cloudEmail">อีเมล</label><input id="cloudEmail" type="email" autocomplete="username"><label for="cloudPassword">รหัสผ่าน</label><input id="cloudPassword" type="password" autocomplete="current-password"><button type="button" class="primary" id="cloudLogin">เข้าสู่ระบบ</button><button type="button" id="cloudUnlink">ยกเลิกการผูกบัญชีเดิม (ถ้าต้องเปลี่ยนบัญชี)</button>`}<button type="button" id="cloudBackup">สำรองข้อมูลในเครื่องเป็น JSON</button><small>ใช้บัญชี Supabase เดียวกันทุกอุปกรณ์ · จำกัดข้อมูลรวม 12 MB · ไม่ใช่ระบบรวมข้อมูลอัตโนมัติ</small><button type="button" id="cloudLegacy">การตั้งค่าเซิร์ฟเวอร์เดิม / AI ออนไลน์</button>`,()=>{});
     $('form').querySelector('[type=submit]').textContent='ปิด';
     const bind=(id,fn)=>{if($(id))$(id).onclick=fn;};
     bind('cloudLogin',signIn);bind('cloudLogout',signOut);bind('cloudUnlink',unlink);bind('cloudCheck',()=>run('check'));bind('cloudLocal',()=>run('local'));bind('cloudRemote',()=>run('remote'));bind('cloudBackup',downloadLocal);bind('cloudExport',downloadRemote);bind('cloudLegacy',()=>{$('modal').close();legacySyncModal();});
@@ -138,5 +140,5 @@ const cloud = (() => {
   $('modal').addEventListener('close',schedule);
   setInterval(()=>run(),15000);
   announce(session?'Cloud · รอซิงก์':'Cloud ยังไม่เชื่อมต่อ');schedule();
-  return {decide};
+  return {decide,open,isBusy:()=>busy};
 })();
