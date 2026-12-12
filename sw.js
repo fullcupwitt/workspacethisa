@@ -1,12 +1,13 @@
 
-// My Workspace V6.0 - Offline Cache
+// My Workspace V6.1 - Offline Cache
 
-const CACHE = 'workspace-v6-supabase-configured-2';
+const CACHE = 'workspace-v61-realtime-1';
 
 const FILES = [
    './',
     './index.html',
     './cloud-sync.js',
+    './merge-v61.js',
     './drive-sync.js',
     './manifest.json',
     './icon.png',
