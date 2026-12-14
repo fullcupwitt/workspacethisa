@@ -1,7 +1,7 @@
 
-// My Workspace V6.1 - Offline Cache
+// My Workspace V6.1.3 - Offline Cache
 
-const CACHE = 'workspace-v612-sync-tree-1';
+const CACHE = 'workspace-v613-progress-1';
 
 const FILES = [
    './',
