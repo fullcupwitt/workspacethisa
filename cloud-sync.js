@@ -104,8 +104,9 @@ const cloud = (() => {
     try{
       await saving;if($('saveState').textContent==='บันทึกไม่สำเร็จ')throw Error('การบันทึกในเครื่องไม่สำเร็จ');
       const meta=await metaRead();if(meta&&meta.scope!==scope(session))throw Error('เครื่องนี้ผูกกับบัญชีอื่น กรุณาสำรองและยกเลิกการผูก');
-      const local=clone(state);let row=await getRow();realtime();
+      const original=clone(state);const local=migrate(clone(original));let row=await getRow();realtime();
       const remote=row?migrate(clone(row.payload)):null;
+      const base=meta?.base?migrate(clone(meta.base)):null;
       let next;
       if(!meta?.base){
         if(remote&&eq(local,remote))next=local;
@@ -115,19 +116,19 @@ const cloud = (() => {
       }else{
         if(!row)return announce('Cloud V6.1 หายไป · หยุดซิงก์เพื่อป้องกันข้อมูลสูญหาย','conflict');
         if(row.revision<meta.rev)return announce('Cloud ย้อนเวอร์ชัน · หยุดซิงก์','conflict');
-        if(row.revision===meta.rev&&!eq(remote,meta.base))return announce('Cloud ไม่ตรงกับ Revision เดิม · หยุดซิงก์','conflict');
+        if(row.revision===meta.rev&&!eq(remote,base))return announce('Cloud ไม่ตรงกับ Revision เดิม · หยุดซิงก์','conflict');
         const prefer=mode==='prefer-local'?'local':mode==='prefer-remote'?'remote':'';
-        const merged=merge(meta.base,local,remote,prefer);conflictReport(merged.conflicts);
+        const merged=merge(base,local,remote,prefer);conflictReport(merged.conflicts);
         if(merged.conflicts.length&&!prefer)return announce('ข้อมูลขัดแย้ง '+merged.conflicts.length+' จุด · สำรองและเลือกเฉพาะจุดขัดแย้ง','conflict');
         if(merged.conflicts.length&&prefer&&!confirm('ใช้ค่าจาก '+(prefer==='local'?'เครื่องนี้':'Cloud')+' เฉพาะ '+merged.conflicts.length+' จุดที่ขัดแย้ง? รายการอื่นจะรวมตามปกติ โปรดสำรองก่อน'))return announce('ยกเลิก · ยังมีข้อมูลขัดแย้ง','conflict');
         next=merged.value;
       }
       if(!valid(next))throw Error('ข้อมูลหลังรวมไม่ถูกต้อง');
-      if(!eq(state,local)||editing())return announce('ข้อมูลเพิ่งเปลี่ยน · รอตรวจสอบใหม่','offline');
+      if(!eq(state,original)||editing())return announce('ข้อมูลเพิ่งเปลี่ยน · รอตรวจสอบใหม่','offline');
       if(!row||!eq(row.payload,next))row=await push(next,row);
       // Verify a fresh server read, not merely the cached revision or response.
       const verified=await getRow();if(!verified||verified.revision!==row.revision||!eq(verified.payload,next)){announce('Cloud เปลี่ยนอีกครั้ง · รอตรวจสอบใหม่','offline');return;}
-      if(editing()||!eq(state,local)){announce('มีการแก้ไขระหว่างซิงก์ · เก็บข้อมูลในเครื่อง รอตรวจสอบใหม่','offline');return;}
+      if(editing()||!eq(state,original)){announce('มีการแก้ไขระหว่างซิงก์ · เก็บข้อมูลในเครื่อง รอตรวจสอบใหม่','offline');return;}
       await commitLocal(next,next,verified.revision);
       if(!eq(state,next)){announce('มีข้อมูลใหม่รอส่ง','offline');return;}
       conflictReport([]);paused=false;recordSync();announce('Supabase · ตรวจสอบตรงกัน · r'+verified.revision,'ok');
@@ -153,7 +154,7 @@ const cloud = (() => {
   async function downloadRemote(){if(busy||!session)return;busy=true;try{const row=await getRow();if(!row)throw Error('Cloud ยังไม่มีข้อมูล');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(row.payload,null,2)],{type:'application/json'}));a.download='workspace-cloud-rev-'+row.revision+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}catch(e){announce(e.message,'error');}finally{busy=false;}}
   function open(){
     if(!state)return;const s=session;
-    modal('Supabase Sync · V6.1',`<div class="cloud-panel"><strong id="cloudMessage" role="status">${esc(message)}</strong><small>ข้อมูลบันทึกลงเครื่องก่อนเสมอ · ซิงก์เมื่อเปิดแอปและออนไลน์</small></div>${s?`<p>บัญชี: <strong>${esc(s.email)}</strong></p><small>${esc(s.url)}</small><div class="sync-detail"><span>ซิงก์ล่าสุด</span><strong id="cloudLast">${esc(lastLabel())}</strong></div><small>จดจำ Session และต่ออายุสิทธิ์เมื่อออนไลน์</small><button type="button" id="cloudCheck">ตรวจสอบ / ซิงก์ตอนนี้</button><div class="filebox"><strong>เริ่มต้น V6.1 / แก้ข้อมูลขัดแย้ง</strong><p class="muted">เครื่องแรกนำเข้าไฟล์กู้คืนก่อนสร้าง Cloud · เครื่องถัดไปสำรองก่อนรับ Cloud · หลังเริ่มแล้วระบบรวมรายการอัตโนมัติ</p><button type="button" id="cloudExport">สำรอง Cloud เป็น JSON</button><button type="button" id="cloudLocal">สร้าง Cloud V6.1 จากเครื่องนี้ (ครั้งแรก)</button><button type="button" id="cloudRemote">รับข้อมูล Cloud V6.1 (ครั้งแรก)</button><p id="cloudConflicts" class="muted"></p><button type="button" id="cloudConflictExport">สำรองรายงานจุดขัดแย้ง</button><button type="button" id="cloudPreferLocal">ใช้ค่าเครื่องนี้เฉพาะจุดขัดแย้ง</button><button type="button" id="cloudPreferRemote">ใช้ค่า Cloud เฉพาะจุดขัดแย้ง</button></div><button type="button" id="cloudLogout">ออกจากระบบ (เก็บข้อมูลในเครื่อง)</button>`:`<label for="cloudUrl">Supabase Project URL</label><input id="cloudUrl" type="url" placeholder="https://xxxx.supabase.co" autocomplete="off"><label for="cloudKey">Publishable key</label><input id="cloudKey" placeholder="sb_publishable_..." autocomplete="off"><label for="cloudEmail">อีเมล</label><input id="cloudEmail" type="email" autocomplete="username"><label for="cloudPassword">รหัสผ่าน</label><input id="cloudPassword" type="password" autocomplete="current-password"><button type="button" class="primary" id="cloudLogin">เข้าสู่ระบบ</button><button type="button" id="cloudUnlink">ยกเลิกการผูกบัญชีเดิม (ถ้าต้องเปลี่ยนบัญชี)</button>`}<button type="button" id="cloudBackup">สำรองข้อมูลในเครื่องเป็น JSON</button><small>ใช้บัญชี Supabase เดียวกันทุกอุปกรณ์ · จำกัดข้อมูลรวม 12 MB · รวมข้อมูลสามทาง · Realtime พร้อม Polling สำรอง</small><button type="button" id="cloudLegacy">การตั้งค่าเซิร์ฟเวอร์เดิม / AI ออนไลน์</button><button type="button" id="cloudProvider">ตั้งค่า / เปลี่ยนผู้ให้บริการ Cloud</button>`,()=>{});
+    modal('Supabase Sync · V6.1.2',`<div class="cloud-panel"><strong id="cloudMessage" role="status">${esc(message)}</strong><small>ข้อมูลบันทึกลงเครื่องก่อนเสมอ · ซิงก์เมื่อเปิดแอปและออนไลน์</small></div>${s?`<p>บัญชี: <strong>${esc(s.email)}</strong></p><small>${esc(s.url)}</small><div class="sync-detail"><span>ซิงก์ล่าสุด</span><strong id="cloudLast">${esc(lastLabel())}</strong></div><small>จดจำ Session และต่ออายุสิทธิ์เมื่อออนไลน์</small><button type="button" id="cloudCheck">ตรวจสอบ / ซิงก์ตอนนี้</button><div class="filebox"><strong>เริ่มต้น V6.1 / แก้ข้อมูลขัดแย้ง</strong><p class="muted">เครื่องแรกนำเข้าไฟล์กู้คืนก่อนสร้าง Cloud · เครื่องถัดไปสำรองก่อนรับ Cloud · หลังเริ่มแล้วระบบรวมรายการอัตโนมัติ</p><button type="button" id="cloudExport">สำรอง Cloud เป็น JSON</button><button type="button" id="cloudLocal">สร้าง Cloud V6.1 จากเครื่องนี้ (ครั้งแรก)</button><button type="button" id="cloudRemote">รับข้อมูล Cloud V6.1 (ครั้งแรก)</button><p id="cloudConflicts" class="muted"></p><button type="button" id="cloudConflictExport">สำรองรายงานจุดขัดแย้ง</button><button type="button" id="cloudPreferLocal">ใช้ค่าเครื่องนี้เฉพาะจุดขัดแย้ง</button><button type="button" id="cloudPreferRemote">ใช้ค่า Cloud เฉพาะจุดขัดแย้ง</button></div><button type="button" id="cloudLogout">ออกจากระบบ (เก็บข้อมูลในเครื่อง)</button>`:`<label for="cloudUrl">Supabase Project URL</label><input id="cloudUrl" type="url" placeholder="https://xxxx.supabase.co" autocomplete="off"><label for="cloudKey">Publishable key</label><input id="cloudKey" placeholder="sb_publishable_..." autocomplete="off"><label for="cloudEmail">อีเมล</label><input id="cloudEmail" type="email" autocomplete="username"><label for="cloudPassword">รหัสผ่าน</label><input id="cloudPassword" type="password" autocomplete="current-password"><button type="button" class="primary" id="cloudLogin">เข้าสู่ระบบ</button><button type="button" id="cloudUnlink">ยกเลิกการผูกบัญชีเดิม (ถ้าต้องเปลี่ยนบัญชี)</button>`}<button type="button" id="cloudBackup">สำรองข้อมูลในเครื่องเป็น JSON</button><small>ใช้บัญชี Supabase เดียวกันทุกอุปกรณ์ · จำกัดข้อมูลรวม 12 MB · รวมข้อมูลสามทาง · Realtime พร้อม Polling สำรอง</small><button type="button" id="cloudLegacy">การตั้งค่าเซิร์ฟเวอร์เดิม / AI ออนไลน์</button><button type="button" id="cloudProvider">ตั้งค่า / เปลี่ยนผู้ให้บริการ Cloud</button>`,()=>{});
     if ($('cloudUrl')) $('cloudUrl').value = DEFAULT_URL;
     if ($('cloudKey')) $('cloudKey').value = DEFAULT_KEY;
     $('form').querySelector('[type=submit]').textContent='ปิด';
